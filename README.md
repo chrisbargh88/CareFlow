@@ -7,77 +7,140 @@ This project is built as part of **QUT IFQ666 – Web & Mobile App Development (
 
 ---
 
-## 📱 Features
+## 📱 Features (Mobile App – React Native / Expo)
 
-### **Mobile App (React Native / Expo)**
-- Secure JWT login
+- Secure JWT login for nursing staff
 - View all patients in the triage queue
-- Colour‑coded triage priority badges (Cat 1–5)
-- Create new patients
-- Edit patient details (status, priority, name, room)
-- Add clinical notes to patient files
-- Delete patient records (“Danger Zone”)
-- Settings screen with persistent storage
-- About screen with project + student info
-- Clean dark‑mode UI with responsive layout
+- **Colour‑coded triage priority badges** (Cat 1–5)
+- **Sort triage queue** by:
+  - Arrival time
+  - Triage category (default)
+  - Clinical status (Urgent → Stable)
+- Create new patients (name, room/ward, triage category, status)
+- Edit patient details and triage category
+- Add and view clinical notes per patient
+- Delete patients (Danger Zone action)
+- Settings screen (API base URL, reset to defaults)
+- About screen with project and student information
+- Clean dark‑mode UI suitable for mobile devices
 
 ---
 
 ## 🧠 Backend Features (Node + Express + MySQL)
 
-### **Authentication**
-- `/api/auth/login`  
-  Accepts username + password  
-  Returns JWT for all protected routes.
+### Health & Auth
 
-### **Patients**
-| Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/api/patients` | List all patients |
-| POST | `/api/patients` | Create patient |
-| GET | `/api/patients/:id` | Fetch a single patient |
-| PUT | `/api/patients/:id` | Update patient |
-| DELETE | `/api/patients/:id` | Remove patient |
+- `GET /api/health` – Simple health check for the API.
+- `POST /api/auth/login`
+  - Accepts `username` and `password`
+  - Returns a **JWT** token used to authenticate all protected routes.
 
-### **Clinical Notes**
-| Method | Route |
-|--------|--------|
-| GET | `/api/patients/:id/notes` |
-| POST | `/api/patients/:id/notes` |
+### Patients API
 
----
+All routes below require `Authorization: Bearer <token>`.
 
-## 🗄️ Database Schema (MySQL)
+| Method | Route                 | Description                     |
+|--------|-----------------------|---------------------------------|
+| GET    | `/api/patients`       | List all patients               |
+| POST   | `/api/patients`       | Create a new patient            |
+| GET    | `/api/patients/:id`   | Get a single patient by ID      |
+| PUT    | `/api/patients/:id`   | Update patient details          |
+| DELETE | `/api/patients/:id`   | Delete a patient                |
 
-Database name: **careflow_db**
+### Clinical Notes API
 
-### **patients**
-| Field | Type |
-|-------|-------|
-| id | int (PK, auto) |
-| name | varchar(100) |
-| room | varchar(20) |
-| status | enum('stable','observation','urgent','Waiting') |
-| priority | varchar(20) |
-| created_at | timestamp |
-
-### **users**
-Contains:
-- username  
-- password_hash (bcrypt)  
-- role  
-
-### **patient_notes** *(optional table — app handles missing table safely)*  
-Stores:
-- patient_id  
-- content  
-- created_at  
+| Method | Route                          | Description                    |
+|--------|--------------------------------|--------------------------------|
+| GET    | `/api/patients/:id/notes`      | List clinical notes for a patient |
+| POST   | `/api/patients/:id/notes`      | Add a new clinical note for a patient |
 
 ---
 
-## 👥 Adding New Staff (Nurses / Users)
+## 🗄️ Database Setup (MySQL)
 
-To add another user who can log in:
+The backend expects a MySQL database called **`careflow_db`** with three tables:
+
+- `patients`
+- `users`
+- `patient_notes`
+
+Below is a **complete SQL setup script**
+
+### 1. Create database and use it
+
+```sql
+CREATE DATABASE IF NOT EXISTS careflow_db;
+USE careflow_db;
+```
+
+### 2. Create `patients` table
+
+```sql
+CREATE TABLE IF NOT EXISTS patients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  room VARCHAR(20) NULL,
+  status ENUM('stable','observation','urgent','Waiting') NOT NULL DEFAULT 'Waiting',
+  priority VARCHAR(20) NOT NULL DEFAULT 'Cat 3',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+- `status` is used for clinical state (e.g. Waiting, Observation, Stable, Urgent).
+- `priority` stores triage category (e.g. Cat 1, Cat 2…).
+
+### 3. Create `users` table
+
+```sql
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'nurse',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### 4. Seed default user `nurse1`
+
+The app expects at least one user.  
+This inserts a **nurse** user with login:
+
+- **username:** `nurse1`  
+- **password:** `Password123`
+
+```sql
+INSERT INTO users (username, password_hash, role)
+VALUES (
+  'nurse1',
+  '$2b$12$eeNwighIM5EqCoK1QGh15ucuqFgxRCXdClTMEXpWrrQkOtmTYHMum',
+  'nurse'
+);
+```
+
+> The `password_hash` value is a bcrypt hash for `Password123`.
+
+### 5. Create `patient_notes` table
+
+```sql
+CREATE TABLE IF NOT EXISTS patient_notes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  patient_id INT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_patient_notes_patient
+    FOREIGN KEY (patient_id) REFERENCES patients(id)
+    ON DELETE CASCADE
+);
+```
+
+This table stores all clinical notes for each patient.
+
+---
+
+## 👥 Adding Additional Staff Users
+
+To quickly clone the same permissions as `nurse1`, you can create another user like this:
 
 ```sql
 USE careflow_db;
@@ -88,7 +151,7 @@ FROM users
 WHERE username = 'nurse1';
 ```
 
-The new user logs in with:
+The new user **nurse2** will also log in with:
 
 ```text
 username: nurse2
@@ -97,49 +160,80 @@ password: Password123
 
 ---
 
+## ⚙️ Environment Variables (Backend)
+
+Create a `.env` file in the **`server/`** folder:
+
+```env
+PORT=4000
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=YOUR_MYSQL_PASSWORD
+DB_NAME=careflow_db
+
+JWT_SECRET=someSuperSecretKeyHere
+```
+
+- `DB_PASSWORD` should match your local MySQL root (or other) user password.
+- `JWT_SECRET` can be any random string for signing tokens.
+
+---
+
 ## 🚀 Running the Project
 
-### **1. Start Backend**
+### 1. Backend – Node + Express
+
+From the `server` folder:
+
 ```bash
 cd server
 npm install
 npm run dev
 ```
 
-API runs at:
+You should see something like:
+
+```text
+🔄 Initialising database connection...
+✅ [DB] MySQL pool initialised
+🚀 CareFlow API listening on port 4000
 ```
+
+The API will be available at:
+
+```text
 http://localhost:4000
 ```
 
-### **2. Start Mobile App**
+### 2. Mobile App – React Native / Expo
+
+From the `client` folder:
+
 ```bash
 cd client
 npm install
 npx expo start
 ```
 
-Scan QR code in **Expo Go** to run on your phone.
+- Use **Expo Go** on your phone (same Wi‑Fi network).
+- Or press `w` to open the web version in your browser.
+
+> The app reads the API base URL from a constant (and/or Settings screen), e.g. `http://192.168.1.111:4000` for local Wi‑Fi testing.
 
 ---
 
-## 🔧 Environment Variables
+## 🔐 Testing Authentication (Thunder Client / Postman)
 
-Create `.env` inside **server/**:
+1. **Login** – POST request:
 
-```
-PORT=4000
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=YOUR_MYSQL_PASSWORD
-DB_NAME=careflow_db
-JWT_SECRET=someSecretKeyHere
+```http
+POST http://localhost:4000/api/auth/login
+Content-Type: application/json
 ```
 
----
+Body:
 
-## 🧪 API Testing (Thunder Client/Postman)
-
-### Login Body
 ```json
 {
   "username": "nurse1",
@@ -147,32 +241,87 @@ JWT_SECRET=someSecretKeyHere
 }
 ```
 
-Use returned token for all protected routes:
+2. Copy the `token` value from the response:
 
+```json
+{
+  "message": "Login successful.",
+  "token": "<JWT_TOKEN_HERE>"
+}
 ```
-Authorization: Bearer <token>
+
+3. Use this token for all protected routes:
+
+```http
+Authorization: Bearer <JWT_TOKEN_HERE>
+```
+
+Example:
+
+```http
+GET http://localhost:4000/api/patients
+Authorization: Bearer <JWT_TOKEN_HERE>
 ```
 
 ---
 
-## 📚 Tech Stack
+## 📱 Key Screens in the Mobile App
 
-### **Frontend**
-- React Native (Expo)
-- Expo Router
-- AsyncStorage
-- Dark UI styling
+- **Home / Status Screen**
+  - Shows API health status.
+  - Navigation buttons to Login, Triage Queue, Settings, About.
 
-### **Backend**
-- Node.js
-- Express
-- MySQL2 (pool)
-- JWT Auth
-- bcrypt password hashing
+- **Login Screen**
+  - Username + password.
+  - Stores JWT token in `AsyncStorage`.
+
+- **Triage Queue**
+  - Lists all patients.
+  - Colour‑coded triage priority.
+  - Status badges (Urgent, Observation, Waiting, Stable).
+  - Sorting chips: Arrival, Triage (default), Status.
+  - Tap a patient to open the detail screen.
+  - “+ New” button to create a new patient.
+
+- **Patient Detail Screen**
+  - Edit name, room/ward, status, triage category.
+  - View arrival timestamp.
+  - Clinical notes section:
+    - View previous notes.
+    - Add a new note (stored via `/api/patients/:id/notes`).
+  - Delete patient (Danger Zone) with confirmation.
+
+- **Settings Screen**
+  - Manage app‑level settings (e.g. API URL, reset state).
+  - Clear saved auth token (logout behaviour).
+
+- **About Screen**
+  - Displays project context (IFQ666).
+  - Student name and summary of technologies used.
+
+---
+
+## 🧰 Tech Stack Summary
+
+### Frontend (client)
+
+- **React Native (Expo)**
+- **Expo Router** for navigation
+- `@react-native-async-storage/async-storage` for token storage
+- Dark‑mode themed styling with `StyleSheet`
+
+### Backend (server)
+
+- **Node.js + Express**
+- **MySQL2** with connection pooling
+- **JWT** for stateless auth
+- **bcrypt** for password hashing
+- Structured controller + routes + middleware layout
 
 ---
 
 ## 👨‍🎓 Author
+
 **Student:** Chris Bargh  
 **Unit:** IFQ666 Web & Mobile App Development  
 **University:** Queensland University of Technology  
@@ -180,7 +329,10 @@ Authorization: Bearer <token>
 
 ---
 
-# 📄 MIT License
+## 📄 License
+
+This project is released under the **MIT License**.  
+See the separate `LICENSE` file in this repository for full terms.
 
 MIT License
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useState, useMemo } from "react";
 import {
   SafeAreaView,
   View,
@@ -16,7 +16,7 @@ const API_URL = "http://192.168.1.111:4000";
 
 type Patient = {
   id?: number;
-  patient_id?: number; // in case your API uses this name
+  patient_id?: number;
   name: string;
   age?: number;
   presentingIssue?: string;
@@ -55,6 +55,31 @@ function getPriorityStyle(priority?: string) {
   return styles.priorityDefault;
 }
 
+// Priority ranking for sorting (lower = more urgent)
+function getPriorityRank(priority?: string): number {
+  if (!priority) return 99;
+  const p = priority.toLowerCase();
+  if (p.startsWith("cat 1")) return 1;
+  if (p.startsWith("cat 2")) return 2;
+  if (p.startsWith("cat 3")) return 3;
+  if (p.startsWith("cat 4")) return 4;
+  if (p.startsWith("cat 5")) return 5;
+  return 99;
+}
+
+// Status ranking for sorting (lower = more urgent)
+function getStatusRank(status?: string): number {
+  if (!status) return 99;
+  const s = status.toLowerCase();
+  if (s === "urgent") return 1;
+  if (s === "observation") return 2;
+  if (s === "waiting") return 3;
+  if (s === "stable") return 4;
+  return 99;
+}
+
+type SortMode = "arrival" | "priority" | "status";
+
 export default function PatientsScreen() {
   const router = useRouter();
 
@@ -63,13 +88,15 @@ export default function PatientsScreen() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
+  // Default sort: triage (priority)
+  const [sortMode, setSortMode] = useState<SortMode>("priority");
+
   const loadPatients = useCallback(async () => {
     try {
       setError("");
 
       const token = await AsyncStorage.getItem("authToken");
       if (!token) {
-        // No token = send them back to login
         router.replace("/login" as any);
         return;
       }
@@ -92,7 +119,6 @@ export default function PatientsScreen() {
 
       const data = await response.json();
 
-      // Ensure it's an array
       if (Array.isArray(data)) {
         setPatients(data);
       } else {
@@ -107,7 +133,6 @@ export default function PatientsScreen() {
     }
   }, [router]);
 
-  // Load on screen focus (every time you navigate here)
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
@@ -119,6 +144,44 @@ export default function PatientsScreen() {
     setRefreshing(true);
     loadPatients();
   }, [loadPatients]);
+
+  // Apply sorting
+  const sortedPatients = useMemo(() => {
+    const copy = [...patients];
+
+    if (sortMode === "arrival") {
+      // Most recent first
+      copy.sort((a, b) => {
+        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return tb - ta;
+      });
+    } else if (sortMode === "priority") {
+      // Lowest Cat number first (Cat 1..5). If equal, fall back to arrival.
+      copy.sort((a, b) => {
+        const pa = getPriorityRank(a.priority);
+        const pb = getPriorityRank(b.priority);
+        if (pa !== pb) return pa - pb;
+
+        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return tb - ta;
+      });
+    } else if (sortMode === "status") {
+      // Urgent → Observation → Waiting → Stable; tie-breaker arrival
+      copy.sort((a, b) => {
+        const sa = getStatusRank(a.status);
+        const sb = getStatusRank(b.status);
+        if (sa !== sb) return sa - sb;
+
+        const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return tb - ta;
+      });
+    }
+
+    return copy;
+  }, [patients, sortMode]);
 
   const renderItem = ({ item }: { item: Patient }) => {
     const id = item.patient_id ?? item.id;
@@ -209,6 +272,62 @@ export default function PatientsScreen() {
         </Pressable>
       </View>
 
+      {/* Sort controls */}
+      <View style={styles.sortRow}>
+        <Text style={styles.sortLabel}>Sort by:</Text>
+
+        <Pressable
+          style={[
+            styles.sortChip,
+            sortMode === "arrival" && styles.sortChipActive,
+          ]}
+          onPress={() => setSortMode("arrival")}
+        >
+          <Text
+            style={[
+              styles.sortChipText,
+              sortMode === "arrival" && styles.sortChipTextActive,
+            ]}
+          >
+            Arrival
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.sortChip,
+            sortMode === "priority" && styles.sortChipActive,
+          ]}
+          onPress={() => setSortMode("priority")}
+        >
+          <Text
+            style={[
+              styles.sortChipText,
+              sortMode === "priority" && styles.sortChipTextActive,
+            ]}
+          >
+            Triage
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={[
+            styles.sortChip,
+            sortMode === "status" && styles.sortChipActive,
+          ]}
+          onPress={() => setSortMode("status")}
+        >
+          <Text
+            style={[
+              styles.sortChipText,
+              sortMode === "status" && styles.sortChipTextActive,
+            ]}
+          >
+            Status
+          </Text>
+        </Pressable>
+      </View>
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" />
@@ -218,13 +337,13 @@ export default function PatientsScreen() {
         <>
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
-          {patients.length === 0 && !error ? (
+          {sortedPatients.length === 0 && !error ? (
             <Text style={styles.emptyText}>
               No patients in the queue yet.
             </Text>
           ) : (
             <FlatList
-              data={patients}
+              data={sortedPatients}
               keyExtractor={(item, index) =>
                 String(item.patient_id ?? item.id ?? index)
               }
@@ -251,7 +370,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 4,
   },
   title: {
     fontSize: 26,
@@ -262,7 +381,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     color: "#9ca3af",
-    marginBottom: 12,
+    marginBottom: 4,
   },
   newButton: {
     backgroundColor: "#22c55e",
@@ -274,6 +393,40 @@ const styles = StyleSheet.create({
     color: "#0f172a",
     fontWeight: "700",
     fontSize: 13,
+  },
+  sortRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+    marginBottom: 10,
+    flexWrap: "wrap",
+  },
+  sortLabel: {
+    color: "#9ca3af",
+    fontSize: 12,
+    marginRight: 8,
+  },
+  sortChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#334155",
+    marginRight: 6,
+    marginTop: 4,
+    backgroundColor: "#020617",
+  },
+  sortChipActive: {
+    backgroundColor: "#22c55e",
+    borderColor: "#22c55e",
+  },
+  sortChipText: {
+    fontSize: 12,
+    color: "#e5e7eb",
+  },
+  sortChipTextActive: {
+    color: "#0f172a",
+    fontWeight: "700",
   },
   center: {
     marginTop: 40,
@@ -406,3 +559,4 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 });
+

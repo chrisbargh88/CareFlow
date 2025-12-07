@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   StyleSheet,
   Pressable,
+  Image,
 } from "react-native";
 import { Link, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -48,15 +49,14 @@ export default function Index() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.card}>
+
         <Text style={styles.title}>CareFlow</Text>
         <Text style={styles.subtitle}>Mobile Triage System</Text>
 
         <Text style={styles.label}>Backend Status:</Text>
         <Text style={styles.status}>{status}</Text>
 
-        {status === "Checking API..." && (
-          <ActivityIndicator size="large" />
-        )}
+        {status === "Checking API..." && <ActivityIndicator size="large" />}
 
         {error ? <Text style={styles.error}>Error: {error}</Text> : null}
 
@@ -115,6 +115,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 6,
+    position: "relative",
+  },
+  // Logo styles
+  logoTopRight: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+  },
+  logoSmall: {
+    width: 40,
+    height: 40,
+    opacity: 0.9,
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginBottom: 16,
+    marginTop: 4,
+  },
+  logoImage: {
+    width: 200,
+    height: 200,
   },
   title: {
     fontSize: 32,

@@ -3,8 +3,8 @@ import {
   SafeAreaView,
   View,
   Text,
-  TextInput,
   StyleSheet,
+  TextInput,
   Pressable,
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,60 +17,43 @@ import { useRouter } from "expo-router";
 
 const API_URL = "http://192.168.1.111:4000";
 
+const STATUS_OPTIONS = ["Waiting", "Observation", "Stable", "Urgent"];
+const TRIAGE_OPTIONS = ["Cat 1", "Cat 2", "Cat 3", "Cat 4", "Cat 5"];
+
 export default function NewPatientScreen() {
   const router = useRouter();
 
   const [name, setName] = useState<string>("");
-  const [age, setAge] = useState<string>("");
-  const [room, setRoom] = useState<string>(""); // NEW
-  const [presentingIssue, setPresentingIssue] = useState<string>("");
-  const [priority, setPriority] = useState<string>("Cat 3");
+  const [room, setRoom] = useState<string>("");
   const [status, setStatus] = useState<string>("Waiting");
+  const [priority, setPriority] = useState<string>("Cat 3");
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
-  const handleSave = async () => {
+  const handleCreate = async () => {
     setError("");
 
     if (!name.trim()) {
-      setError("Name is required.");
+      setError("Patient name is required.");
       return;
     }
-
-    if (!presentingIssue.trim()) {
-      setError("Presenting issue is required.");
-      return;
-    }
-
-    setLoading(true);
 
     try {
+      setLoading(true);
+
       const token = await AsyncStorage.getItem("authToken");
       if (!token) {
-        setError("You are not logged in.");
-        router.replace("/login" as any);
+        setError("Not authenticated. Please log in again.");
         return;
       }
 
-      // Build payload
-      const payload: any = {
+      const payload = {
         name: name.trim(),
-        presentingIssue: presentingIssue.trim(),
-        priority: priority.trim(),
-        status: status.trim(),
+        room: room.trim() || null,
+        status: status.trim() || "Waiting",
+        priority: priority.trim() || "Cat 3",
       };
-
-      if (room.trim()) {
-        payload.room = room.trim(); // NEW: send room
-      }
-
-      if (age.trim()) {
-        const numericAge = Number(age.trim());
-        if (!isNaN(numericAge)) {
-          payload.age = numericAge;
-        }
-      }
 
       const response = await fetch(`${API_URL}/api/patients`, {
         method: "POST",
@@ -82,16 +65,20 @@ export default function NewPatientScreen() {
       });
 
       if (!response.ok) {
-        const errBody = await response.json().catch(() => ({}));
+        const body = await response.json().catch(() => ({}));
         const msg =
-          errBody?.error ||
-          errBody?.message ||
+          body?.error ||
+          body?.message ||
           `Failed to create patient (HTTP ${response.status})`;
         throw new Error(msg);
       }
 
-      Alert.alert("Patient created", "The patient has been added to the queue.");
-      router.replace("/patients" as any);
+      Alert.alert("Patient created", "The patient was added to the triage queue.", [
+        {
+          text: "OK",
+          onPress: () => router.replace("/patients" as any),
+        },
+      ]);
     } catch (err: any) {
       setError(err.message || "Unable to create patient.");
     } finally {
@@ -102,94 +89,102 @@ export default function NewPatientScreen() {
   return (
     <SafeAreaView style={styles.outer}>
       <KeyboardAvoidingView
-        style={styles.container}
+        style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+          style={styles.container}
+          contentContainerStyle={{ paddingBottom: 24 }}
         >
           <View style={styles.card}>
             <Text style={styles.title}>New Patient</Text>
             <Text style={styles.subtitle}>
-              Capture key triage details for a new arrival.
+              Register a new patient into the triage queue.
             </Text>
 
-            <Text style={styles.label}>Name *</Text>
+            <Text style={styles.label}>Name</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. John Smith"
-              placeholderTextColor="#64748b"
               value={name}
               onChangeText={setName}
+              placeholder="e.g. John Smith"
+              placeholderTextColor="#64748b"
             />
 
-            <Text style={styles.label}>Age</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 42"
-              placeholderTextColor="#64748b"
-              keyboardType="numeric"
-              value={age}
-              onChangeText={setAge}
-            />
+            <Text style={styles.label}>Status</Text>
+            <Text style={styles.helperText}>
+              Set the patient&apos;s initial clinical status.
+            </Text>
+            <View style={styles.chipRow}>
+              {STATUS_OPTIONS.map((option) => {
+                const isActive = status.toLowerCase() === option.toLowerCase();
+                return (
+                  <Pressable
+                    key={option}
+                    style={[styles.chip, isActive && styles.chipActive]}
+                    onPress={() => setStatus(option)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        isActive && styles.chipTextActive,
+                      ]}
+                    >
+                      {option}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <Text style={styles.label}>Room / Ward</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Ward 3, Room 12"
-              placeholderTextColor="#64748b"
               value={room}
               onChangeText={setRoom}
+              placeholder="e.g. Ward 3, Room 12"
+              placeholderTextColor="#64748b"
             />
 
-            <Text style={styles.label}>Presenting Issue *</Text>
-            <TextInput
-              style={[styles.input, styles.multiline]}
-              placeholder="e.g. Chest pain, dizziness, shortness of breath…"
-              placeholderTextColor="#64748b"
-              multiline
-              numberOfLines={3}
-              value={presentingIssue}
-              onChangeText={setPresentingIssue}
-            />
-
-            <Text style={styles.label}>Priority (Triage Category)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Cat 2, Cat 3"
-              placeholderTextColor="#64748b"
-              value={priority}
-              onChangeText={setPriority}
-            />
-
-            <Text style={styles.label}>Status</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Waiting, In treatment, Observation"
-              placeholderTextColor="#64748b"
-              value={status}
-              onChangeText={setStatus}
-            />
+            <Text style={styles.label}>Triage category</Text>
+            <Text style={styles.helperText}>
+              Cat 1 = immediate / life-threatening, Cat 5 = least urgent.
+            </Text>
+            <View style={styles.chipRow}>
+              {TRIAGE_OPTIONS.map((option) => {
+                const isActive = priority.toLowerCase() === option.toLowerCase();
+                return (
+                  <Pressable
+                    key={option}
+                    style={[styles.chip, isActive && styles.chipActive]}
+                    onPress={() => setPriority(option)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        isActive && styles.chipTextActive,
+                      ]}
+                    >
+                      {option}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <Pressable
               style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleSave}
+              onPress={handleCreate}
               disabled={loading}
             >
               {loading ? (
                 <ActivityIndicator color="#0f172a" />
               ) : (
-                <Text style={styles.buttonText}>Save Patient</Text>
+                <Text style={styles.buttonText}>Create Patient</Text>
               )}
             </Pressable>
-
-            <Text style={styles.helper}>
-              Fields marked * are required. Triage category, status and room can
-              be updated later.
-            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -202,24 +197,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#0f172a",
   },
+  flex: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     padding: 16,
   },
-  scrollContent: {
-    paddingBottom: 24,
-  },
   card: {
     backgroundColor: "#020617",
-    padding: 20,
-    borderRadius: 16,
+    padding: 16,
+    borderRadius: 12,
     shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
   },
   title: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "700",
     color: "white",
     marginBottom: 4,
@@ -230,10 +225,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: {
-    fontSize: 13,
-    color: "#e5e7eb",
-    marginTop: 12,
-    marginBottom: 4,
+    fontSize: 12,
+    color: "#9ca3af",
+    marginTop: 10,
+  },
+  helperText: {
+    fontSize: 11,
+    color: "#6b7280",
+    marginTop: 2,
   },
   input: {
     borderWidth: 1,
@@ -244,34 +243,55 @@ const styles = StyleSheet.create({
     color: "#e5e7eb",
     fontSize: 14,
     backgroundColor: "#020617",
+    marginTop: 4,
   },
-  multiline: {
-    textAlignVertical: "top",
-    height: 80,
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 6,
+  },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#334155",
+    marginRight: 8,
+    marginTop: 6,
+    backgroundColor: "#020617",
+  },
+  chipActive: {
+    backgroundColor: "#22c55e",
+    borderColor: "#22c55e",
+  },
+  chipText: {
+    fontSize: 12,
+    color: "#e5e7eb",
+  },
+  chipTextActive: {
+    color: "#0f172a",
+    fontWeight: "700",
   },
   button: {
-    marginTop: 24,
+    marginTop: 20,
     backgroundColor: "#22c55e",
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 8,
     alignItems: "center",
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.7,
   },
   buttonText: {
     color: "#0f172a",
     fontWeight: "700",
-    fontSize: 16,
+    fontSize: 15,
   },
   error: {
-    marginTop: 12,
+    marginTop: 10,
     color: "#f97316",
     fontSize: 13,
-  },
-  helper: {
-    marginTop: 16,
-    fontSize: 12,
-    color: "#9ca3af",
+    textAlign: "center",
   },
 });
+

@@ -31,6 +31,12 @@ router.get('/:id', getPatientById);
 // POST /api/patients → create patient
 router.post('/', createPatient);
 
+// GET /api/patients/:id/notes
+router.get('/:id/notes', getPatientNotes);
+
+// POST /api/patients/:id/notes
+router.post('/:id/notes', addPatientNote);
+
 // PUT /api/patients/:id → update patient
 router.put('/:id', updatePatient);
 

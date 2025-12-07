@@ -3,6 +3,7 @@ const { getDb } = require('../config/db');
 
 /**
  * GET /api/patients
+ * Returns all patients in the triage queue.
  */
 async function getAllPatients(req, res) {
   try {
@@ -19,6 +20,7 @@ async function getAllPatients(req, res) {
 
 /**
  * GET /api/patients/:id
+ * Returns a single patient by ID.
  */
 async function getPatientById(req, res) {
   const { id } = req.params;
@@ -26,9 +28,7 @@ async function getPatientById(req, res) {
   try {
     const db = getDb();
     const [rows] = await db.query(
-      `SELECT id, name, room, status, priority, created_at
-       FROM patients
-       WHERE id = ?`,
+      'SELECT id, name, room, status, priority, created_at FROM patients WHERE id = ?',
       [id]
     );
 
@@ -50,23 +50,23 @@ async function getPatientById(req, res) {
 async function createPatient(req, res) {
   const { name, room, status, priority } = req.body;
 
-  if (!name) {
+  if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Patient name is required.' });
   }
 
-  const safeStatus = status || 'stable';
-  const safePriority = priority || null;
+  const safeStatus = (status && status.trim()) || 'Waiting';
+  const safePriority = (priority && priority.trim()) || 'Cat 3';
 
   try {
     const db = getDb();
     const [result] = await db.query(
       'INSERT INTO patients (name, room, status, priority) VALUES (?, ?, ?, ?)',
-      [name, room || null, safeStatus, safePriority]
+      [name.trim(), room || null, safeStatus, safePriority]
     );
 
     res.status(201).json({
       message: 'Patient created successfully.',
-      patientId: result.insertId
+      patientId: result.insertId,
     });
   } catch (err) {
     console.error('Error in createPatient:', err);
@@ -86,15 +86,15 @@ async function updatePatient(req, res) {
     const db = getDb();
 
     // Check if patient exists
-    const [existing] = await db.query(
+    const [existingRows] = await db.query(
       'SELECT id FROM patients WHERE id = ?',
       [id]
     );
-
-    if (existing.length === 0) {
+    if (existingRows.length === 0) {
       return res.status(404).json({ error: 'Patient not found.' });
     }
 
+    // Build dynamic update
     const fields = [];
     const values = [];
 
@@ -158,26 +158,19 @@ async function deletePatient(req, res) {
 
 /**
  * GET /api/patients/:id/notes
+ * Returns all notes for a patient.
  */
 async function getPatientNotes(req, res) {
   const { id } = req.params;
 
   try {
     const db = getDb();
+    const [rows] = await db.query(
+      'SELECT id, patient_id, content, created_at FROM patient_notes WHERE patient_id = ? ORDER BY created_at DESC',
+      [id]
+    );
 
-    try {
-      const [rows] = await db.query(
-        `SELECT id, patient_id, content, created_at
-         FROM patient_notes
-         WHERE patient_id = ?
-         ORDER BY created_at DESC`,
-        [id]
-      );
-      return res.json(rows);
-    } catch (innerErr) {
-      console.warn('patient_notes table missing — returning empty list.');
-      return res.json([]);
-    }
+    res.json(rows);
   } catch (err) {
     console.error('Error in getPatientNotes:', err);
     res.status(500).json({ error: 'Internal server error.' });
@@ -186,6 +179,7 @@ async function getPatientNotes(req, res) {
 
 /**
  * POST /api/patients/:id/notes
+ * Body: { content }
  */
 async function addPatientNote(req, res) {
   const { id } = req.params;
@@ -198,20 +192,26 @@ async function addPatientNote(req, res) {
   try {
     const db = getDb();
 
-    try {
-      await db.query(
-        `INSERT INTO patient_notes (patient_id, content)
-         VALUES (?, ?)`,
-        [id, content.trim()]
-      );
-
-      res.status(201).json({ message: 'Note added successfully.' });
-    } catch (innerErr) {
-      console.warn('patient_notes table missing — note not saved.');
-      return res.status(501).json({
-        error: 'Notes feature not implemented on server.'
-      });
+    // Ensure patient exists (nice for errors)
+    const [patientRows] = await db.query(
+      'SELECT id FROM patients WHERE id = ?',
+      [id]
+    );
+    if (patientRows.length === 0) {
+      return res.status(404).json({ error: 'Patient not found.' });
     }
+
+    const [result] = await db.query(
+      'INSERT INTO patient_notes (patient_id, content) VALUES (?, ?)',
+      [id, content.trim()]
+    );
+
+    const [rows] = await db.query(
+      'SELECT id, patient_id, content, created_at FROM patient_notes WHERE id = ?',
+      [result.insertId]
+    );
+
+    res.status(201).json(rows[0]);
   } catch (err) {
     console.error('Error in addPatientNote:', err);
     res.status(500).json({ error: 'Internal server error.' });
@@ -225,5 +225,5 @@ module.exports = {
   updatePatient,
   deletePatient,
   getPatientNotes,
-  addPatientNote
+  addPatientNote,
 };
