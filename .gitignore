@@ -1,0 +1,71 @@
+# --------------------------------
+# Node / Backend
+# --------------------------------
+node_modules/
+npm-debug.log*
+logs/
+*.log
+
+# Prevent lockfile conflicts (optional, but safe for student repos)
+package-lock.json
+yarn.lock
+
+# --------------------------------
+# Frontend / Expo
+# --------------------------------
+node_modules/
+.expo/
+.expo-shared/
+.expo/web-build/
+expo-packager-info.json
+metro-cache/
+*.expo/
+.cache/
+
+# --------------------------------
+# React Native build artefacts
+# (These are auto-generated)
+# --------------------------------
+android/
+ios/
+*.apk
+*.aab
+
+# --------------------------------
+# Build output
+# --------------------------------
+dist/
+build/
+web-build/
+
+# --------------------------------
+# OS / Editor junk
+# --------------------------------
+.DS_Store
+.vscode/
+.idea/
+
+# --------------------------------
+# Environment / Secrets
+# --------------------------------
+.env
+*.env
+.env.local
+.env.development
+.env.production
+
+# For safety, but ensure README instructs how to recreate DB config
+server/.env
+client/.env
+
+# --------------------------------
+# Testing
+# --------------------------------
+coverage/
+
+# --------------------------------
+# Logs
+# --------------------------------
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
