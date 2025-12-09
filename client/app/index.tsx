@@ -11,7 +11,7 @@ import {
 import { Link, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API_URL = "http://192.168.1.111:4000";
+const API_URL = "http://192.168.1.109:4000";
 
 export default function Index() {
   const [status, setStatus] = useState<string>("Checking API...");

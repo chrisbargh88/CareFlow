@@ -15,7 +15,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 
-const API_URL = "http://192.168.1.111:4000";
+const API_URL = "http://192.168.1.109:4000";
 
 const STATUS_OPTIONS = ["Waiting", "Observation", "Stable", "Urgent"];
 const TRIAGE_OPTIONS = ["Cat 1", "Cat 2", "Cat 3", "Cat 4", "Cat 5"];
@@ -27,6 +27,7 @@ export default function NewPatientScreen() {
   const [room, setRoom] = useState<string>("");
   const [status, setStatus] = useState<string>("Waiting");
   const [priority, setPriority] = useState<string>("Cat 3");
+  const [initialNote, setInitialNote] = useState<string>("");
 
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
@@ -64,8 +65,9 @@ export default function NewPatientScreen() {
         body: JSON.stringify(payload),
       });
 
+      const body = await response.json().catch(() => null as any);
+
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
         const msg =
           body?.error ||
           body?.message ||
@@ -73,12 +75,44 @@ export default function NewPatientScreen() {
         throw new Error(msg);
       }
 
-      Alert.alert("Patient created", "The patient was added to the triage queue.", [
-        {
-          text: "OK",
-          onPress: () => router.replace("/patients" as any),
-        },
-      ]);
+      const createdPatientId: number | undefined =
+        body?.id ?? body?.patient?.id ?? body?.data?.id;
+
+      // If we have an initial note AND we got an ID back, create the first note
+      if (initialNote.trim() && createdPatientId) {
+        const noteResponse = await fetch(
+          `${API_URL}/api/patients/${createdPatientId}/notes`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ content: initialNote.trim() }),
+          }
+        );
+
+        if (!noteResponse.ok) {
+          const noteBody = await noteResponse.json().catch(() => ({}));
+          const noteMsg =
+            noteBody?.error ||
+            noteBody?.message ||
+            `Patient created, but failed to save initial note (HTTP ${noteResponse.status})`;
+          // We don't block the patient creation, but we do surface the note error
+          console.warn(noteMsg);
+        }
+      }
+
+      Alert.alert(
+        "Patient created",
+        "The patient was added to the triage queue.",
+        [
+          {
+            text: "OK",
+            onPress: () => router.replace("/patients" as any),
+          },
+        ]
+      );
     } catch (err: any) {
       setError(err.message || "Unable to create patient.");
     } finally {
@@ -172,6 +206,20 @@ export default function NewPatientScreen() {
               })}
             </View>
 
+            {/* Initial clinical note */}
+            <Text style={styles.label}>Initial clinical note (optional)</Text>
+            <Text style={styles.helperText}>
+              This note will be saved against the new patient record.
+            </Text>
+            <TextInput
+              style={[styles.input, styles.noteInput]}
+              value={initialNote}
+              onChangeText={setInitialNote}
+              placeholder="Initial triage notes, observations, or symptoms..."
+              placeholderTextColor="#64748b"
+              multiline
+            />
+
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <Pressable
@@ -245,6 +293,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#020617",
     marginTop: 4,
   },
+  noteInput: {
+    minHeight: 80,
+    textAlignVertical: "top",
+  },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -294,4 +346,3 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
-
