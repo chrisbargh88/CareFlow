@@ -1,11 +1,12 @@
 import React from "react";
 import { Stack } from "expo-router";
-import { Image, View } from "react-native";
+import { Image, View, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function RootLayout() {
   return (
     <Stack
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
         headerStyle: {
           backgroundColor: "#0f172a",
         },
@@ -14,7 +15,22 @@ export default function RootLayout() {
           fontWeight: "600",
         },
         headerTitleAlign: "center",
-      }}
+        headerBackTitleVisible: false,
+        headerLeft: (props) =>
+          navigation.canGoBack() ? (
+            <TouchableOpacity
+              onPress={navigation.goBack}
+              style={{ paddingHorizontal: 12, paddingVertical: 4 }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons
+                name="chevron-back"
+                size={24}
+                color={props.tintColor ?? "#e5e7eb"}
+              />
+            </TouchableOpacity>
+          ) : null,
+      })}
     >
       {/* Home screen with custom logo header */}
       <Stack.Screen
@@ -26,8 +42,8 @@ export default function RootLayout() {
               <Image
                 source={require("../assets/logo/careflow.png")}
                 style={{
-                  width: 160,   // Increase width
-                  height: 160,   // Increase height
+                  width: 160,
+                  height: 160,
                   resizeMode: "contain",
                 }}
               />
@@ -46,3 +62,4 @@ export default function RootLayout() {
     </Stack>
   );
 }
+

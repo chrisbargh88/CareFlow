@@ -13,22 +13,61 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Middleware
-app.use(cors());
+/*
+========================================
+ CORS CONFIG (DESKTOP + MOBILE SAFE)
+========================================
+*/
+
+// Allow browser DELETE requests with Authorization header
+app.use(
+  cors({
+    origin: '*', // dev-friendly; lock down later if needed
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
+
+// Explicitly handle preflight (OPTIONS) safely
+// This avoids app.options('*') which crashed path-to-regexp in your setup
+app.use((req, res, next) => {
+  if (req.method === 'OPTIONS') {
+    return cors()(req, res, () => res.sendStatus(204));
+  }
+  next();
+});
+
+/*
+========================================
+ MIDDLEWARE
+========================================
+*/
 app.use(express.json());
 
-// Swagger UI - API documentation at /api-docs
+/*
+========================================
+ API DOCS
+========================================
+*/
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-// Mount API routes under /api
+/*
+========================================
+ ROUTES
+========================================
+*/
 app.use('/api', apiRouter);
 
 // Root route
 app.get('/', (req, res) => {
-  res.send('CareFlow API – see /api/health');
+  res.send('CareFlow API – see /api-docs');
 });
 
-// Start server after DB initialisation
+/*
+========================================
+ SERVER START
+========================================
+*/
 async function startServer() {
   try {
     console.log('🔄 Initialising database connection...');
@@ -45,3 +84,4 @@ async function startServer() {
 }
 
 startServer();
+

@@ -133,19 +133,25 @@ async function updatePatient(req, res) {
 
 /**
  * DELETE /api/patients/:id
+ * Also deletes any associated notes first.
  */
 async function deletePatient(req, res) {
   const { id } = req.params;
+  console.log('>> DELETE /api/patients/:id hit with id =', id);
 
   try {
     const db = getDb();
 
-    const [result] = await db.query(
-      'DELETE FROM patients WHERE id = ?',
-      [id]
-    );
+    // First delete notes for this patient (safe even if FK already cascades)
+    await db.query('DELETE FROM patient_notes WHERE patient_id = ?', [id]);
 
-    if (result.affectedRows === 0) {
+    // Then delete the patient
+    const [result] = await db.query('DELETE FROM patients WHERE id = ?', [id]);
+
+    // ✅ Log AFTER result exists
+    console.log('   MySQL patient delete result:', result);
+
+    if (!result || result.affectedRows === 0) {
       return res.status(404).json({ error: 'Patient not found.' });
     }
 
@@ -227,3 +233,6 @@ module.exports = {
   getPatientNotes,
   addPatientNote,
 };
+
+
+

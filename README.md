@@ -179,7 +179,7 @@ const API_URL = "http://YOUR_IP:4000";
 Example:
 
 ```ts
-const API_URL = "http://192.168.1.109:4000";
+const API_URL = "http://192.168.1.110:4000";
 ```
 
 ### ✔ Step 3 — Restart Expo

@@ -22,37 +22,32 @@ router.use(authRequired);
 ========================================
 */
 
-// GET /api/patients  → list all patients
+// List all patients
 router.get('/', getAllPatients);
 
-// GET /api/patients/:id → get single patient
-router.get('/:id', getPatientById);
-
-// POST /api/patients → create patient
+// Create new patient
 router.post('/', createPatient);
 
-// GET /api/patients/:id/notes
-router.get('/:id/notes', getPatientNotes);
+// Get one patient
+router.get('/:id', getPatientById);
 
-// POST /api/patients/:id/notes
-router.post('/:id/notes', addPatientNote);
-
-// PUT /api/patients/:id → update patient
+// Update patient
 router.put('/:id', updatePatient);
 
-// DELETE /api/patients/:id → delete patient
+// Delete patient
 router.delete('/:id', deletePatient);
 
 /*
 ========================================
- NOTES ROUTES (optional, for detail screen)
+ NOTES ROUTES
 ========================================
 */
 
-// GET /api/patients/:id/notes
+// Get notes for a patient
 router.get('/:id/notes', getPatientNotes);
 
-// POST /api/patients/:id/notes
+// Add note to patient
 router.post('/:id/notes', addPatientNote);
 
 module.exports = router;
+

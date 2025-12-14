@@ -15,7 +15,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 
-const API_URL = "http://192.168.1.109:4000";
+const API_URL = "http://192.168.1.110:4000";
 
 const STATUS_OPTIONS = ["Waiting", "Observation", "Stable", "Urgent"];
 const TRIAGE_OPTIONS = ["Cat 1", "Cat 2", "Cat 3", "Cat 4", "Cat 5"];
@@ -75,10 +75,14 @@ export default function NewPatientScreen() {
         throw new Error(msg);
       }
 
+      // ✅ FIXED — now correctly reads patientId from server
       const createdPatientId: number | undefined =
-        body?.id ?? body?.patient?.id ?? body?.data?.id;
+        body?.patientId ??
+        body?.id ??
+        body?.patient?.id ??
+        body?.data?.id;
 
-      // If we have an initial note AND we got an ID back, create the first note
+      // If there's an initial triage note and we got a valid ID, post the note
       if (initialNote.trim() && createdPatientId) {
         const noteResponse = await fetch(
           `${API_URL}/api/patients/${createdPatientId}/notes`,
@@ -98,7 +102,7 @@ export default function NewPatientScreen() {
             noteBody?.error ||
             noteBody?.message ||
             `Patient created, but failed to save initial note (HTTP ${noteResponse.status})`;
-          // We don't block the patient creation, but we do surface the note error
+
           console.warn(noteMsg);
         }
       }
@@ -206,7 +210,6 @@ export default function NewPatientScreen() {
               })}
             </View>
 
-            {/* Initial clinical note */}
             <Text style={styles.label}>Initial clinical note (optional)</Text>
             <Text style={styles.helperText}>
               This note will be saved against the new patient record.

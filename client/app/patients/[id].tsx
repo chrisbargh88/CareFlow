@@ -19,7 +19,7 @@ import {
 } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API_URL = "http://192.168.1.109:4000";
+const API_URL = "http://192.168.1.110:4000";
 
 type Patient = {
   id?: number;
@@ -261,54 +261,79 @@ export default function PatientDetailScreen() {
     }
   };
 
-  const handleDeletePatient = () => {
-    if (!id) return;
+  const doDeletePatient = async () => {
+  if (!id) return;
 
-    Alert.alert(
-      "Delete patient",
-      "Are you sure you want to remove this patient from the triage queue?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              const token = await AsyncStorage.getItem("authToken");
-              if (!token) {
-                Alert.alert("Not authenticated", "Please log in again.");
-                return;
-              }
+  const token = await AsyncStorage.getItem("authToken");
+  if (!token) {
+    Alert.alert("Not authenticated", "Please log in again.");
+    return;
+  }
 
-              const response = await fetch(`${API_URL}/api/patients/${id}`, {
-                method: "DELETE",
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              });
+  const response = await fetch(`${API_URL}/api/patients/${id}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
-              if (!response.ok) {
-                const body = await response.json().catch(() => ({}));
-                const msg =
-                  body?.error ||
-                  body?.message ||
-                  `Failed to delete patient (HTTP ${response.status})`;
-                throw new Error(msg);
-              }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const msg =
+      body?.error ||
+      body?.message ||
+      `Failed to delete patient (HTTP ${response.status})`;
+    throw new Error(msg);
+  }
 
-              Alert.alert("Patient deleted", "The patient was removed from the queue.");
-              router.replace("/patients" as any);
-            } catch (err: any) {
-              Alert.alert(
-                "Error",
-                err.message || "Unable to delete patient."
-              );
-            }
-          },
-        },
-      ]
+  Alert.alert(
+    "Patient deleted",
+    "The patient was removed from the queue."
+  );
+  router.replace("/patients" as any);
+};
+
+const handleDeletePatient = () => {
+  console.log("DELETE BUTTON PRESSED");
+  if (!id) return;
+
+  // ✅ Web: Alert.alert callbacks are unreliable
+  if (Platform.OS === "web") {
+    const confirmed = window.confirm(
+      "Are you sure you want to remove this patient from the triage queue?"
     );
-  };
+    if (!confirmed) return;
+
+    doDeletePatient().catch((err: any) => {
+      Alert.alert(
+        "Error",
+        err?.message || "Unable to delete patient."
+      );
+    });
+    return;
+  }
+
+  // ✅ Native: Alert.alert works correctly
+  Alert.alert(
+    "Delete patient",
+    "Are you sure you want to remove this patient from the triage queue?",
+    [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          doDeletePatient().catch((err: any) => {
+            Alert.alert(
+              "Error",
+              err?.message || "Unable to delete patient."
+            );
+          });
+        },
+      },
+    ]
+  );
+};
 
   if (loading) {
     return (
