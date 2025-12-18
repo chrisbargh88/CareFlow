@@ -2,31 +2,60 @@ import React, { useEffect, useState } from "react";
 import { SafeAreaView, View, Text, ActivityIndicator, StyleSheet } from "react-native";
 
 // Your PC's LAN IP so the phone/emulator can reach the API
-const API_URL = "http://192.168.1.111:4000";
+// IMPORTANT: do NOT include /api here. We append /api/health below.
+const API_URL = "http://192.168.1.109:4000";
 
 export default function App() {
   const [status, setStatus] = useState("Checking API...");
   const [error, setError] = useState("");
+  const [debug, setDebug] = useState("");
 
   useEffect(() => {
-    const checkAPI = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/health`);
+    let cancelled = false;
 
+    const checkAPI = async () => {
+      const url = `${API_URL}/api/health`;
+      console.log("[CareFlow] Checking backend:", url);
+      if (!cancelled) setDebug(`GET ${url}`);
+
+      try {
+        const response = await fetch(url);
+
+        // If not ok, try to read response body for better diagnostics
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+          let body = "";
+          try {
+            body = await response.text();
+          } catch (_) {}
+
+          throw new Error(
+            `HTTP ${response.status} ${response.statusText || ""}${body ? ` — ${body}` : ""}`
+          );
         }
 
         const data = await response.json();
-        setStatus(`API OK: ${data.message}`);
-        setError("");
+
+        if (!cancelled) {
+          setStatus(`API OK: ${data.message || "Healthy"}`);
+          setError("");
+        }
       } catch (err) {
-        setStatus("API unreachable");
-        setError(err.message);
+        const msg = err?.message ?? String(err);
+
+        if (!cancelled) {
+          setStatus("API unreachable");
+          setError(msg);
+        }
+
+        console.log("[CareFlow] Backend check failed:", msg);
       }
     };
 
     checkAPI();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
@@ -38,11 +67,15 @@ export default function App() {
         <Text style={styles.label}>Backend Status:</Text>
         <Text style={styles.status}>{status}</Text>
 
-        {status === "Checking API..." && (
-          <ActivityIndicator size="large" color="#4ade80" />
-        )}
+        {status === "Checking API..." && <ActivityIndicator size="large" color="#4ade80" />}
 
+        {debug ? <Text style={styles.debug}>{debug}</Text> : null}
         {error ? <Text style={styles.error}>Error: {error}</Text> : null}
+
+        <Text style={styles.hint}>
+          Tip: If you see HTTP 404, the app is reaching the server but the route is wrong (often
+          because API_URL includes “/api” somewhere else).
+        </Text>
       </View>
     </SafeAreaView>
   );
@@ -86,9 +119,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 16,
   },
+  debug: {
+    fontSize: 12,
+    color: "#93c5fd",
+    marginTop: 8,
+  },
   error: {
     fontSize: 14,
     color: "#f87171",
     marginTop: 8,
+  },
+  hint: {
+    fontSize: 12,
+    color: "#94a3b8",
+    marginTop: 14,
+    lineHeight: 16,
   },
 });

@@ -171,6 +171,7 @@ Update the constant in:
 - `client/app/patients/index.tsx`  
 - `client/app/new.tsx`
 - `client/app/[id].tsx`
+- `client/app.js`
 
 ```ts
 const API_URL = "http://YOUR_IP:4000";
@@ -212,6 +213,7 @@ http://localhost:4000/api-docs
 cd client
 npm install
 npx expo start
+
 ```
 
 ---

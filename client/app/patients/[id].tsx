@@ -19,7 +19,8 @@ import {
 } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API_URL = "http://192.168.1.110:4000";
+// Open CMD and Run 'ipconfig' and use your IPv4 Address
+const API_URL = "http://192.168.1.109:4000";
 
 type Patient = {
   id?: number;

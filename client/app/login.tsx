@@ -13,8 +13,8 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 
-// Same backend base URL as your index.tsx health check
-const API_URL = "http://192.168.1.110:4000";
+// Open CMD and Run 'ipconfig' and use your IPv4 Address
+const API_URL = "http://192.168.1.109:4000";
 
 export default function LoginScreen() {
   const router = useRouter();
