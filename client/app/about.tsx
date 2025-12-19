@@ -8,17 +8,25 @@ import {
   Linking,
 } from "react-native";
 
+// 👉 Update this if testing on a physical device
+// Example: http://192.168.0.25:4000/api-docs
+const SWAGGER_URL = "http://localhost:4000/api-docs";
+
 export default function AboutScreen() {
   return (
     <SafeAreaView style={styles.outer}>
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ paddingBottom: 40 }}
+      >
+        {/* App Overview */}
         <View style={styles.card}>
           <Text style={styles.title}>CareFlow</Text>
           <Text style={styles.subtitle}>Mobile Triage Management System</Text>
           <Text style={styles.version}>Version 1.0.0</Text>
         </View>
 
+        {/* Developer Info */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Developer</Text>
           <Text style={styles.bodyText}>Chris Bargh</Text>
@@ -28,26 +36,32 @@ export default function AboutScreen() {
           </Text>
         </View>
 
+        {/* Purpose */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Purpose</Text>
           <Text style={styles.bodyText}>
-            CareFlow is a lightweight triage workflow tool allowing clinical 
-            staff to register new patients, assign room/ward details, update 
-            status, enter notes, and manage the active triage queue from a 
-            mobile device.
+            CareFlow is a lightweight triage workflow tool allowing clinical
+            staff to register new patients, assign room or ward details, update
+            patient status, enter clinical notes, and manage the active triage
+            queue from a mobile device.
           </Text>
         </View>
 
+        {/* Technologies */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Technologies Used</Text>
           <Text style={styles.listItem}>• React Native (Expo)</Text>
           <Text style={styles.listItem}>• Expo Router</Text>
-          <Text style={styles.listItem}>• Node.js + Express API</Text>
-          <Text style={styles.listItem}>• MySQL (Relational database)</Text>
-          <Text style={styles.listItem}>• JSON Web Tokens (JWT) authentication</Text>
+          <Text style={styles.listItem}>• Node.js + Express REST API</Text>
+          <Text style={styles.listItem}>• MySQL (Relational Database)</Text>
+          <Text style={styles.listItem}>
+            • JSON Web Tokens (JWT) authentication
+          </Text>
           <Text style={styles.listItem}>• AsyncStorage persistence</Text>
+          <Text style={styles.listItem}>• Swagger (OpenAPI) documentation</Text>
         </View>
 
+        {/* API Endpoints */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>API Endpoints</Text>
           <Text style={styles.listItem}>GET /api/health</Text>
@@ -61,16 +75,34 @@ export default function AboutScreen() {
           <Text style={styles.listItem}>POST /api/patients/:id/notes</Text>
         </View>
 
+        {/* Swagger Documentation */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>API Documentation</Text>
+          <Text style={styles.bodyText}>
+            The CareFlow backend API is fully documented using Swagger (OpenAPI),
+            providing an interactive interface for exploring and testing all
+            available endpoints.
+          </Text>
+          <Text
+            style={styles.link}
+            onPress={() => Linking.openURL(SWAGGER_URL)}
+          >
+            Open Swagger UI
+          </Text>
+        </View>
+
+        {/* Source Code */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Source Code</Text>
           <Text
             style={styles.link}
-            onPress={() => Linking.openURL("https://github.com/YOUR_GITHUB_REPO")}
+            onPress={() =>
+              Linking.openURL("https://github.com/chrisbargh88/CareFlow")
+            }
           >
             GitHub Repository
           </Text>
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -119,7 +151,7 @@ const styles = StyleSheet.create({
   bodyText: {
     fontSize: 14,
     color: "#e5e7eb",
-    marginBottom: 4,
+    marginBottom: 6,
   },
   listItem: {
     fontSize: 14,
@@ -130,6 +162,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#22c55e",
     fontWeight: "600",
-    marginTop: 4,
+    marginTop: 6,
   },
 });

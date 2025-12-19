@@ -3,7 +3,7 @@ import { SafeAreaView, View, Text, ActivityIndicator, StyleSheet } from "react-n
 
 // Your PC's LAN IP so the phone/emulator can reach the API
 // IMPORTANT: do NOT include /api here. We append /api/health below.
-const API_URL = "http://192.168.1.109:4000";
+const API_URL = "http://192.168.1.111:4000";
 
 export default function App() {
   const [status, setStatus] = useState("Checking API...");
